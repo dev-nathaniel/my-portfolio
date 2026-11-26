@@ -29,6 +29,10 @@
     text-align: center;
 }
 
+.mobileImage {
+    display: none;
+}
+
 .firstName p {
     transform: translateY(0);
     transition: transform 2s;
@@ -94,6 +98,10 @@
 
     .meMainContainer .firstName {
         text-align: left;
+    }
+
+    .mobileImage {
+        display: block;
     }
   }
 

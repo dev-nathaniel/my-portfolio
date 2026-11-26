@@ -100,6 +100,9 @@ export default function Home() {
               // Update ref instead of state
               veloRef.current = self.getVelocity() * 0.0005
             },
+            onScrubComplete: () => {
+              veloRef.current = 0
+            },
             pin: true,
             start: 'center center',
             end: '+=100%',
@@ -108,9 +111,9 @@ export default function Home() {
         }
       );
 
-      // Animate the ref object property
+      // Animate the ref object property (normalized 0 -> 1 progress)
       tl.to(stateRef.current, {
-        x: -5.5,
+        x: 1,
       })
     })
 
@@ -127,6 +130,7 @@ export default function Home() {
         <title>Adebayo Olowofoyeku</title>
         <meta name="description" content="Adebayo Olowofoyeku's portfolio. A full stack developer" />
         <link rel="icon" href="/favicon.ico" />
+        <link rel="preload" as="image" href="/me-optimized.jpg" />
         <link rel='preconnect' href='https://fonts.googleapis.com' />
         <link rel='preconnect' href='https://fonts.gstatic.com' crossOrigin="true" />
         <link href="https://fonts.googleapis.com/css2?family=Roboto&family=Scope+One&display=swap" rel="stylesheet"></link>

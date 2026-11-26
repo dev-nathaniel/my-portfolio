@@ -19,27 +19,33 @@ const SlideShaderMaterial = shaderMaterial(
 
 extend({ SlideShaderMaterial })
 
-const HTML = ({ hovered, textRef, title }) => {
+const HTML = ({ hovered, textRef, title, id }) => {
     const nodeRef = useRef(null);
 
     const animate = () => {
         if (nodeRef.current) {
-            gsap.from(nodeRef.current, {
-                y: '100%'
+            gsap.killTweensOf(nodeRef.current)
+            gsap.fromTo(nodeRef.current, { y: '100%' }, {
+                y: '0%',
+                duration: 0.4,
+                ease: 'power3.out'
             })
         }
     }
     const animateOut = () => {
         if (nodeRef.current) {
+            gsap.killTweensOf(nodeRef.current)
             gsap.to(nodeRef.current, {
-                y: '100%'
+                y: '100%',
+                duration: 0.4,
+                ease: 'power3.in'
             })
         }
     }
 
     return (
-        <Html center style={{ pointerEvents: 'none', mixBlendMode: 'difference', backgroundColor: 'transparent' }}>
-            <div style={{ overflow: 'hidden', height: '10vw' }}>
+        <Html center style={{ pointerEvents: 'none', backgroundColor: 'transparent' }}>
+            <div style={{ overflow: 'hidden', height: '12vw', display: 'flex', alignItems: 'center' }}>
                 <Transition
                     in={hovered}
                     nodeRef={nodeRef}
@@ -47,9 +53,9 @@ const HTML = ({ hovered, textRef, title }) => {
                     onExit={animateOut}
                     unmountOnExit
                     mountOnEnter
-                    timeout={100}
+                    timeout={400}
                 >
-                    <p ref={nodeRef} id='workName' style={{ fontFamily: 'dharma M', fontSize: '10vw', mixBlendMode: 'difference', color: 'rgba(255, 255, 255, 0.9)', letterSpacing: '5px' }}>{title}</p>
+                    <p ref={nodeRef} id={`workName-${id}`} style={{ fontFamily: 'dharma M', fontSize: '10vw', lineHeight: 1.1, whiteSpace: 'nowrap', color: 'rgba(255, 255, 255, 0.9)', letterSpacing: '5px', textShadow: '0 2px 16px rgba(0, 0, 0, 0.65)' }}>{title}</p>
                 </Transition>
             </div>
 
@@ -57,35 +63,27 @@ const HTML = ({ hovered, textRef, title }) => {
     )
 }
 
-const Picture = ({ veloRef, cover, index, stateRef, title, link }) => {
+const Picture = ({ veloRef, cover, index, id, totalSlides, stateRef, title, link, size, onHoverChange }) => {
     const ref = useRef()
     const meshRef = useRef()
     const textRef = useRef()
     const ref2 = useRef()
-    const [size, setSize] = useState([1, 0.7, 16, 16])
     // const hover = useRef(false)
     const [hovered, setHovered] = useState(false)
+    const hoverTargetRef = useRef(0)
     const router = useRouter()
 
-    const { gl } = useThree()
+    const { gl, viewport } = useThree()
 
-    const handleSize = () => {
-        const screenWidth = window.innerWidth
-
-        if (screenWidth <= 500) {
-            setSize([0.7, 0.4, 16, 16])
+    useEffect(() => {
+        const handleContextRestored = () => {
+            console.log('restored')
         }
-    }
-
-    useEffect(() => {
-        handleSize()
-    }, [])
-
-    window.addEventListener('resize', handleSize)
-    useEffect(() => {
-        gl.forceContextRestore()
-        console.log('restored')
-
+        const domElement = gl.domElement
+        domElement.addEventListener('webglcontextrestored', handleContextRestored)
+        return () => {
+            domElement.removeEventListener('webglcontextrestored', handleContextRestored)
+        }
     }, [gl])
 
     // useEffect(()=> {
@@ -117,34 +115,43 @@ const Picture = ({ veloRef, cover, index, stateRef, title, link }) => {
     }
 
     const onHover = (value) => {
-        if (ref.current) ref.current.uHover = value
+        const isHovered = value > 0
+        hoverTargetRef.current = isHovered ? 1 : 0
         // hover.current = !(hover.current)
-        setHovered(!hovered)
-        console.log(hovered)
+        setHovered(isHovered)
+        onHoverChange(id, isHovered)
+        console.log(isHovered)
     }
 
     const navigate = () => {
         // router.push('/works/work')
+        hoverTargetRef.current = 0
         setHovered(false)
-        window.open(link, "_blank")
+        onHoverChange(id, false)
+        if (link) {
+            window.open(link, "_blank", "noopener,noreferrer")
+        }
         // hover.current = false
     }
 
-    useEffect(() => {
-        document.body.style.cursor = hovered ? 'pointer' : 'auto'
-
-    }, [hovered])
     const mouse = (e) => {
-        if (ref.current) ref.current.uMouse = e.point
+        if (ref.current) ref.current.uMouse.copy(e.point)
     }
     useFrame(({ clock }) => {
-        if (ref.current) ref.current.uTime = clock.getElapsedTime()
-        if (meshRef.current && stateRef.current) {
-            meshRef.current.position.x = (1.5 * index + 1) + stateRef.current.x
-            if (ref.current) ref.current.uPosition = meshRef.current.position
+        if (ref.current) {
+            ref.current.uTime = clock.getElapsedTime()
+            ref.current.uHover = THREE.MathUtils.lerp(ref.current.uHover, hoverTargetRef.current, 0.12)
+            ref.current.uMeshScale.set(size[0], size[1])
         }
-        if (ref.current && veloRef.current !== undefined) {
-            ref.current.uVelo = veloRef.current
+        if (meshRef.current && stateRef?.current) {
+            const spacing = Math.max(0.85, Math.min(1.5, size[0] * 1.5))
+            const startOffset = Math.min(1, viewport.width * 0.45)
+            const totalTravel = startOffset + spacing * (totalSlides - 1)
+            meshRef.current.position.x = (spacing * index + startOffset) - stateRef.current.x * totalTravel
+            if (ref.current) ref.current.uPosition.copy(meshRef.current.position)
+        }
+        if (ref.current && veloRef?.current !== undefined) {
+            ref.current.uVelo = THREE.MathUtils.lerp(ref.current.uVelo, veloRef.current, 0.1)
         }
     })
 
@@ -155,7 +162,8 @@ const Picture = ({ veloRef, cover, index, stateRef, title, link }) => {
     // }
 
 
-    const [image] = useLoader(TextureLoader, [cover])
+    const textureSrc = cover.startsWith('/') ? cover : `/${cover}`
+    const [image] = useLoader(TextureLoader, [textureSrc])
     return (
         <>
             <mesh onClick={() => navigate()} onPointerEnter={() => onHover(1)} onPointerLeave={() => onHover(0)} onPointerMove={(e) => mouse(e)} ref={meshRef}>
@@ -168,7 +176,7 @@ const Picture = ({ veloRef, cover, index, stateRef, title, link }) => {
                     </div>
                 </Html> */}
 
-                <HTML title={title} hovered={hovered} textRef={textRef} />
+                <HTML id={id} title={title} hovered={hovered} textRef={textRef} />
 
             </mesh>
         </>
@@ -177,10 +185,67 @@ const Picture = ({ veloRef, cover, index, stateRef, title, link }) => {
 
 
 const Work = ({ veloRef, stateRef }) => {
+    const sectionRef = useRef(null)
+    const [shouldRenderCanvas, setShouldRenderCanvas] = useState(false)
+    const [size, setSize] = useState([1, 0.7, 16, 16])
+    const [hoveredId, setHoveredId] = useState(null)
 
+    useEffect(() => {
+        const section = sectionRef.current
+        if (!section) return
+
+        if (typeof IntersectionObserver === 'undefined') {
+            setShouldRenderCanvas(true)
+            return
+        }
+
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                if (entry.isIntersecting) {
+                    setShouldRenderCanvas(true)
+                    observer.disconnect()
+                }
+            },
+            { rootMargin: '100% 0px' }
+        )
+
+        observer.observe(section)
+        return () => observer.disconnect()
+    }, [])
+
+    useEffect(() => {
+        const handleSize = () => {
+            const screenWidth = window.innerWidth
+            if (screenWidth <= 500) {
+                setSize([0.55, 0.35, 16, 16])
+            } else {
+                setSize([1, 0.7, 16, 16])
+            }
+        }
+
+        handleSize()
+        window.addEventListener('resize', handleSize)
+        return () => {
+            window.removeEventListener('resize', handleSize)
+        }
+    }, [])
+
+    const handleHoverChange = (id, isHovered) => {
+        setHoveredId((prev) => {
+            if (isHovered) return id
+            return prev === id ? null : prev
+        })
+    }
+
+    useEffect(() => {
+        document.body.style.cursor = hoveredId !== null ? 'pointer' : 'auto'
+        return () => {
+            document.body.style.cursor = 'auto'
+        }
+    }, [hoveredId])
 
     return (
-        <section id="work" className={styles.work}>
+        <section id="work" ref={sectionRef} className={styles.work}>
             <div className={styles.workContainer}>
                 <div>
                     <p>WORK</p>
@@ -188,14 +253,33 @@ const Work = ({ veloRef, stateRef }) => {
                 {/* <p className={styles.workName}>TRINAC</p> */}
             </div>
 
-            <Canvas style={{ position: 'absolute', left: 0, top: 0, zIndex: 2, pointerEvents: 'all' }} camera={{ fov: 8, position: [0, 0, 10] }} >
+            <nav aria-label="Selected work" className={styles.srOnly}>
+                {workSlideShow.map((slide) => (
+                    <a key={slide.id} href={slide.link} target="_blank" rel="noopener noreferrer">
+                        {slide.title}
+                    </a>
+                ))}
+            </nav>
 
-                <Suspense fallback={null}>
-                    {workSlideShow.map((slide, index) => (
-                        <Picture veloRef={veloRef} stateRef={stateRef} key={slide.id} index={index} {...slide} />
-                    ))}
-                </Suspense>
-            </Canvas>
+            {shouldRenderCanvas && (
+                <Canvas style={{ position: 'absolute', left: 0, top: 0, zIndex: 2, pointerEvents: 'all' }} camera={{ fov: 8, position: [0, 0, 10] }} >
+
+                    <Suspense fallback={null}>
+                        {workSlideShow.map((slide, index) => (
+                            <Picture
+                                veloRef={veloRef}
+                                stateRef={stateRef}
+                                key={slide.id}
+                                index={index}
+                                totalSlides={workSlideShow.length}
+                                size={size}
+                                onHoverChange={handleHoverChange}
+                                {...slide}
+                            />
+                        ))}
+                    </Suspense>
+                </Canvas>
+            )}
 
 
 

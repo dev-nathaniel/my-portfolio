@@ -10,7 +10,7 @@ import Navbar from './navbar/Navbar';
 
 
 const MyShaderMaterial = shaderMaterial(
-    { uTime: 0, uColor: new Color(1, 0.2, 1), uTexture: new Texture() },
+    { uTime: 0, uColor: new Color(1, 0.2, 1), uTexture: new Texture(), uOpacity: 0 },
     vertex,
     fragment
 )
@@ -18,10 +18,22 @@ const MyShaderMaterial = shaderMaterial(
 extend({ MyShaderMaterial })
 
 
+const WavePlaceholder = () => (
+    <mesh position={[0, -0.05, 0]}>
+        <planeGeometry args={[0.4, 0.4, 1, 1]} />
+        <meshBasicMaterial color="#141414" transparent opacity={0.35} />
+    </mesh>
+)
+
 const Wave = () => {
     const ref = useRef()
     const meshRef = useRef()
-    useFrame(({ clock }) => (ref.current.uTime = clock.getElapsedTime()))
+    useFrame(({ clock }, delta) => {
+        if (ref.current) {
+            ref.current.uTime = clock.getElapsedTime()
+            ref.current.uOpacity = Math.min(1, ref.current.uOpacity + delta * 3)
+        }
+    })
 
 
     // const hover = (pointer) => {
@@ -32,11 +44,12 @@ const Wave = () => {
     //     console.log(pointer)
     // }
 
-    const [image] = useLoader(TextureLoader, ['me.webp'])
+    const [image] = useLoader(TextureLoader, ['/me-optimized.jpg'])
+    const aspect = image?.image?.width ? image.image.height / image.image.width : 1
     return (
-        <mesh position={new Vector3(0, -0.05, 0)} ref={meshRef}>
-            <planeGeometry args={[0.4, 0.4, 16, 16]} />
-            <myShaderMaterial ref={ref} uTexture={image} />
+        <mesh position={[0, -0.05, 0]} ref={meshRef}>
+            <planeGeometry args={[0.4, 0.4 * aspect, 16, 16]} />
+            <myShaderMaterial ref={ref} uTexture={image} transparent />
         </mesh>
     )
 }
@@ -55,7 +68,7 @@ const Me = () => {
         return () => {
             window.removeEventListener('resize', getInnerWidth)
         }
-    })
+    }, [])
 
     return (
         <>
@@ -67,12 +80,9 @@ const Me = () => {
                             <p id='top' >ADEBAYO</p>
                             <p >A SOFTWARE</p>
                         </div>
-                        {innerWidth <= 500 ?
-                            <div>
-                                <img style={{ width: '100%' }} src='me.webp' />
-                            </div>
-                            : null
-                        }
+                        <div className={styles.mobileImage}>
+                            <img style={{ width: '100%' }} src='/me-optimized.jpg' alt='Adebayo Olowofoyeku' fetchPriority='high' />
+                        </div>
                         <div data-scroll data-scroll-speed="1" id='lastname' className={styles.lastName}>
                             <p>OLOWOFOYEKU</p>
                             <p>DEVELOPER</p>
@@ -82,12 +92,14 @@ const Me = () => {
                     </div> */}
                     </div>
                 </div>
-                <Canvas id='canvas' camera={{ fov: 8, position: [0, 0, 5] }} style={{ position: 'absolute', left: 0, top: 0, zIndex: -1 }}>
+                {innerWidth > 500 && (
+                    <Canvas id='canvas' camera={{ fov: 8, position: [0, 0, 5] }} style={{ position: 'absolute', left: 0, top: 0, zIndex: -1, pointerEvents: 'none' }}>
 
-                    <Suspense fallback={null}>
-                        <Wave />
-                    </Suspense>
-                </Canvas>
+                        <Suspense fallback={<WavePlaceholder />}>
+                            <Wave />
+                        </Suspense>
+                    </Canvas>
+                )}
             </section>
         </>
     );

@@ -15,6 +15,7 @@ import { workGallery, workSlideShow } from "../../data";
 import fragment from "../../shaders/fragment.frag"
 import vertex from "../../shaders/vertex.vert"
 import gsap from "gsap";
+import ScrollTrigger from "gsap/dist/ScrollTrigger";
 import { Plane } from 'react-curtains'
 import fragment2 from "../../shaders/fragment2.frag"
 import vertex2 from "../../shaders/vertex2.vert"
@@ -24,6 +25,8 @@ import { FaExternalLinkAlt } from "react-icons/fa";
 import { AiOutlineLink } from 'react-icons/ai'
 
 
+
+gsap.registerPlugin(ScrollTrigger)
 
 const MyShaderMaterial = shaderMaterial(
     { uTime: 0, uColor: new Color(1, 0.2, 1), uTexture: new Texture() },
@@ -192,6 +195,92 @@ const Works = () => {
     const pathname = usePathname()
     const [selected, setSelected] = useState('apps')
     const [loading, setLoading] = useState(true)
+    const gridRef = useRef(null)
+
+    useEffect(() => {
+        const gridEl = gridRef.current
+        if (!gridEl) return
+
+        const mm = gsap.matchMedia()
+
+        mm.add(
+            {
+                isDesktop: '(min-width: 501px)',
+                isMobile: '(max-width: 500px)',
+            },
+            (context) => {
+                const { isDesktop } = context.conditions
+                const cells = Array.from(gridEl.children)
+
+                cells.forEach((cell, index) => {
+                    const img = cell.querySelector('img')
+                    if (img) {
+                        gsap.fromTo(
+                            img,
+                            { scale: 1.3, yPercent: -14 },
+                            {
+                                scale: 1.3,
+                                yPercent: 14,
+                                ease: 'none',
+                                scrollTrigger: {
+                                    trigger: cell,
+                                    start: 'top bottom',
+                                    end: 'bottom top',
+                                    scrub: 0.6,
+                                    invalidateOnRefresh: true,
+                                },
+                            }
+                        )
+                    }
+
+                    if (isDesktop) {
+                        const yOffset = index % 2 === 0 ? 50 : -50
+                        gsap.fromTo(
+                            cell,
+                            { y: yOffset },
+                            {
+                                y: -yOffset,
+                                ease: 'none',
+                                scrollTrigger: {
+                                    trigger: cell,
+                                    start: 'top bottom',
+                                    end: 'bottom top',
+                                    scrub: 0.6,
+                                    invalidateOnRefresh: true,
+                                },
+                            }
+                        )
+                    }
+                })
+            }
+        )
+
+        const refreshTriggers = () => ScrollTrigger.refresh()
+        const imgs = Array.from(gridEl.querySelectorAll('img'))
+        imgs.forEach((img) => {
+            if (!img.complete) {
+                img.addEventListener('load', refreshTriggers, { once: true })
+            }
+        })
+
+        const resizeObserver =
+            typeof ResizeObserver !== 'undefined'
+                ? new ResizeObserver(refreshTriggers)
+                : null
+        if (resizeObserver) {
+            resizeObserver.observe(gridEl)
+        }
+
+        ScrollTrigger.refresh()
+
+        return () => {
+            imgs.forEach((img) => img.removeEventListener('load', refreshTriggers))
+            if (resizeObserver) {
+                resizeObserver.disconnect()
+            }
+            mm.revert()
+        }
+    }, [type])
 
     useEffect(() => {
         setLoading(true)
@@ -258,7 +347,7 @@ const Works = () => {
                 {/* {!loading ? */}
                 <>
                     <div className={styles.gridWrapper}>
-                        <div className={styles.grid}>
+                        <div ref={gridRef} className={styles.grid}>
                             {searchParams.get('type') == 'websites' ?
                                 <>
                                     <div onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} className={styles.cell}>
@@ -285,7 +374,17 @@ const Works = () => {
                                     </div>
                                 </>
                                 :
-                                <></>
+                                <>
+                                    <div onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} className={styles.cell}>
+                                        <div className={styles.wrapLink}>
+                                            <img src="/foodies.png" alt="Foodies mobile app" />
+                                        </div>
+                                        <div className={styles.absolute}>
+                                            <p>Foodies</p>
+                                            <AiOutlineLink />
+                                        </div>
+                                    </div>
+                                </>
                             }
                             <div onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} className={styles.cell}>
                                 <a href={searchParams.get('type') == 'websites' ? "https://orpheus-nft-site.netlify.app" : "https://github.com/dev-nathaniel/car-app"} target={'_blank'}>

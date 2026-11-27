@@ -166,8 +166,8 @@ const Navbar = () => {
 
 
     const downloadPDF = () => {
-        const pdfURL = 'Adebayo CV.pdf'
-        const fileName = "Adebayo's resume"
+        const pdfURL = '/Adebayo Olowofoyeku CV.pdf'
+        const fileName = "Adebayo's resume.pdf"
         // sendGTMEvent({ event: 'file_download', value: fileName });
         // trackEvent('file_download', { value: fileName });
         sendGAEvent('event', 'file_download', { value: fileName })
